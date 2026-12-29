@@ -164,10 +164,13 @@ private fun CopyCodeRoot(viewModel: MainViewModel) {
 
     val requestAllPermissionsAndScan: () -> Unit = {
         val status = viewModel.permissionStatus.value
-        if (!status.allSmsAndNotifGranted) {
-            permissionLauncher.launch(PermissionUtils.requiredRuntimePermissions())
-        } else {
+        if (status.readSms) {
             viewModel.scanSmsInbox()
+            if (!status.postNotifications) {
+                viewModel.showMessage("اسکن انجام شد؛ برای نمایش اعلان کدهای جدید، مجوز اعلان را فعال کنید.")
+            }
+        } else {
+            permissionLauncher.launch(PermissionUtils.requiredRuntimePermissions())
         }
     }
 

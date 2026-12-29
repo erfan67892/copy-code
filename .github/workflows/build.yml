@@ -31,23 +31,23 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/CopyCode-1.0.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/CopyCode-1.0.1.apk
           ls -lh dist
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CopyCode-1.0.0
-          path: dist/CopyCode-1.0.0.apk
+          name: CopyCode-1.0.1
+          path: dist/CopyCode-1.0.1.apk
 
-      - name: Publish release v1.0.0
+      - name: Publish release v1.0.1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 dist/CopyCode-1.0.0.apk --clobber
+          if gh release view v1.0.1 >/dev/null 2>&1; then
+            gh release upload v1.0.1 dist/CopyCode-1.0.1.apk --clobber
           else
-            gh release create v1.0.0 dist/CopyCode-1.0.0.apk \
-              --title "Copy Code 1.0.0" \
+            gh release create v1.0.1 dist/CopyCode-1.0.1.apk \
+              --title "Copy Code 1.0.1" \
               --notes "نسخهٔ قابل نصب اپ «کپی کد» (Copy Code) — تشخیص و کپی کد یک‌بارمصرف از پیامک و اعلان."
           fi

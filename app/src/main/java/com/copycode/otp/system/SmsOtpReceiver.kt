@@ -79,13 +79,7 @@ class SmsOtpReceiver : BroadcastReceiver() {
                                 val codeToCopy = if (settings.keepOriginalDigits) match.originalCode else match.code
 
                                 if (app.deduplicator.isDuplicate(match.code, now)) {
-                                    Log.d(TAG, "Duplicate OTP suppressed within 6s window")
-                                    app.settingsRepository.recordDiagnostics(
-                                        source = "SMS",
-                                        parserStatus = "Ignored",
-                                        parserReason = "کد تکراری در بازه ۶ ثانیه نادیده گرفته شد",
-                                        smsBroadcastMillis = now
-                                    )
+                                    Log.d(TAG, "Duplicate OTP suppressed within 6s window (preserving prior diagnostics status)")
                                     continue
                                 }
 
@@ -100,15 +94,11 @@ class SmsOtpReceiver : BroadcastReceiver() {
                                     smsBroadcastMillis = now
                                 )
 
-                                // Attempt direct copy + optional Toast on Main AND always post notification
+                                // On Android 10+, background setPrimaryClip may be silently blocked while returning true.
+                                // Attempt setPrimaryClip on Main without showing a false-positive Toast or scheduling
+                                // auto-clear from the background; always post the actionable notification below.
                                 withContext(Dispatchers.Main) {
-                                    val copied = ClipboardHelper.copySensitive(appContext, "OTP", codeToCopy)
-                                    if (copied && settings.autoClearSeconds > 0) {
-                                        ClipboardHelper.scheduleAutoClear(appContext, settings.autoClearSeconds)
-                                    }
-                                    if (copied && settings.showToastOnCopy) {
-                                        ClipboardHelper.showToast(appContext, "کد ${match.serviceName} کپی شد: $codeToCopy")
-                                    }
+                                    ClipboardHelper.copySensitive(appContext, "OTP", codeToCopy)
                                 }
 
                                 OtpNotificationHelper.postOtpNotification(

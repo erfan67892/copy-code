@@ -5,12 +5,15 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import java.io.IOException
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 private val Context.copyCodeDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -40,7 +43,15 @@ class SettingsRepository(private val context: Context) {
         val DIAG_LAST_ERROR = stringPreferencesKey("diag_last_error")
     }
 
-    fun getSettingsFlow(): Flow<AppSettings> = context.copyCodeDataStore.data.map { prefs ->
+    fun getSettingsFlow(): Flow<AppSettings> = context.copyCodeDataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { prefs ->
         AppSettings(
             themeMode = ThemeMode.fromName(prefs[Keys.THEME_MODE]),
             autoListenSms = prefs[Keys.AUTO_LISTEN_SMS] ?: true,

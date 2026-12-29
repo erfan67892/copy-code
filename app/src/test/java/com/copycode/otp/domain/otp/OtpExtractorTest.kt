@@ -6,32 +6,33 @@ import org.junit.Test
 
 class OtpExtractorTest {
 
-    // 1. SnappFood/dynamic password (73914) in \n, \r\n/\r, and single-line space-separated formats
+    // 1. Real SnappFood dynamic password SMS in \n, \r\n/\r, and single-line space-separated formats
     @Test
     fun test01_snappFoodDynamicPasswordAllLineEndings() {
         val variants = listOf(
-            "اسنپ‌فود\nرمز پویا: 73914\nمبلغ: 245,000 تومان",
-            "اسنپ‌فود\r\nرمز پویا: 73914\rمبلغ: 245,000 تومان",
-            "اسنپ‌فود رمز پویا: 73914 مبلغ: 245,000 تومان"
+            "محرمانه!\nخرید از\nاسنپ فود\nمبلغ 845,000\nرمز پویا 73914",
+            "محرمانه!\r\nخرید از\rاسنپ فود\r\nمبلغ 845,000\r\nرمز پویا 73914",
+            "محرمانه! خرید از اسنپ فود مبلغ 845,000 رمز پویا 73914"
         )
         variants.forEachIndexed { idx, msg ->
-            val result = OtpExtractor.extract(msg, sender = "SnappFood")
+            val result = OtpExtractor.extract(msg)
             assertTrue("Variant $idx should succeed, got $result", result is OtpExtractionResult.Success)
             val match = (result as OtpExtractionResult.Success).match
             assertEquals("Variant $idx code mismatch", "73914", match.code)
+            assertEquals("Variant $idx service mismatch", "اسنپ‌فود", match.serviceName)
         }
     }
 
-    // 2. Blu/DigiPay (352622, reject 4,381,668 and 02:40, service «بلوبانک») in \n, \r\n/\r, and single-line
+    // 2. Real Blu/DigiPay SMS (352622, reject 4,381,668 and 02:40, service «بلوبانک») in \n, \r\n/\r, and single-line
     @Test
     fun test02_bluBankDigiPayAllLineEndings() {
         val variants = listOf(
-            "بلوبانک\nبفرمایید رمز پویا برای خرید از دیجی‌پی\nمبلغ: 4,381,668 ریال\nرمز: 352622\nساعت: 02:40",
-            "بلوبانک\r\nبفرمایید رمز پویا برای خرید از دیجی‌پی\rمبلغ: 4,381,668 ریال\r\nرمز: 352622\r\nساعت: 02:40",
-            "بلوبانک بفرمایید رمز پویا برای خرید از دیجی‌پی مبلغ: 4,381,668 ریال رمز: 352622 ساعت: 02:40"
+            "بلو\nبفرمایید رمز پویا\nخرید\nدیجی پی\nمبلغ: 4,381,668 ریال\nرمز: 352622 \n02:40",
+            "بلو\r\nبفرمایید رمز پویا\rخرید\r\nدیجی پی\r\nمبلغ: 4,381,668 ریال\r\nرمز: 352622 \r\n02:40",
+            "بلو بفرمایید رمز پویا خرید دیجی پی مبلغ: 4,381,668 ریال رمز: 352622 02:40"
         )
         variants.forEachIndexed { idx, msg ->
-            val result = OtpExtractor.extract(msg, sender = "BluBank")
+            val result = OtpExtractor.extract(msg)
             assertTrue("Variant $idx should succeed, got $result", result is OtpExtractionResult.Success)
             val match = (result as OtpExtractionResult.Success).match
             assertEquals("Variant $idx code mismatch", "352622", match.code)
@@ -67,13 +68,20 @@ class OtpExtractorTest {
         assertEquals("گوگل", match.serviceName)
     }
 
-    // 6. FB-123456 is your code.
+    // 6. FB-123456 preserved, while OTP-123456 and کد-482915 return only numeric portion
     @Test
-    fun test06_letterPrefixedCode() {
-        val result = OtpExtractor.extract("FB-123456 is your code.")
-        assertTrue("Expected Success, got $result", result is OtpExtractionResult.Success)
-        val match = (result as OtpExtractionResult.Success).match
-        assertEquals("FB-123456", match.code)
+    fun test06_letterAndPersianPrefixedCodes() {
+        val fb = OtpExtractor.extract("FB-123456 is your code.")
+        assertTrue("Expected Success for FB-, got $fb", fb is OtpExtractionResult.Success)
+        assertEquals("FB-123456", (fb as OtpExtractionResult.Success).match.code)
+
+        val otp = OtpExtractor.extract("OTP-123456 is your verification code.")
+        assertTrue("Expected Success for OTP-, got $otp", otp is OtpExtractionResult.Success)
+        assertEquals("123456", (otp as OtpExtractionResult.Success).match.code)
+
+        val fa = OtpExtractor.extract("کد-482915 جهت ورود به سامانه")
+        assertTrue("Expected Success for کد-, got $fa", fa is OtpExtractionResult.Success)
+        assertEquals("482915", (fa as OtpExtractionResult.Success).match.code)
     }
 
     // 7. Persian thousands separator: مبلغ 845٬000 رمز پویا 73914
@@ -124,5 +132,18 @@ class OtpExtractorTest {
             ignoredKeywords = setOf("تبلیغاتی")
         )
         assertTrue("Expected Ignored by keyword, got $ignoredKeyword", ignoredKeyword is OtpExtractionResult.Ignored)
+    }
+
+    // 11. Extended masked card number 6219-****-****-4412 is completely filtered out
+    @Test
+    fun test11_extendedMaskedCardNumberRejected() {
+        val msg = "برداشت از کارت 6219-****-****-4412 مبلغ 200,000 ریال"
+        val result = OtpExtractor.extract(msg)
+        assertTrue("Expected NotFound for masked card alert, got $result", result is OtpExtractionResult.NotFound)
+
+        val withOtp = "رمز پویا برای کارت 6219-****-****-4412\nرمز: 583920"
+        val otpRes = OtpExtractor.extract(withOtp)
+        assertTrue("Expected Success, got $otpRes", otpRes is OtpExtractionResult.Success)
+        assertEquals("583920", (otpRes as OtpExtractionResult.Success).match.code)
     }
 }

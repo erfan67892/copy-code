@@ -82,6 +82,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _permissionStatus.value = PermissionUtils.getStatus(app)
     }
 
+    fun showMessage(message: String) {
+        _snackbarMessages.tryEmit(message)
+    }
+
     fun extractFromClipboard() {
         val text = ClipboardHelper.readClipboardText(app)
         if (text.isNullOrBlank()) {

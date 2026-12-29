@@ -117,7 +117,7 @@ object OtpExtractor {
         """(?<!\d)(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?!\d)"""
     )
     private val maskedCardRegex = Regex(
-        """(?<!\d)\d{4,6}[*\-•xX]{2,8}\d{2,4}(?!\d)"""
+        """(?<!\d)\d{4,6}[*\-•xX \t]{0,4}[*•xX][*\-•xX \t]{1,13}\d{2,4}(?!\d)"""
     )
     private val fullCardRegex = Regex(
         """(?<!\d)(?:\d{4}[\s\-]){3}\d{4}(?!\d)|(?<!\d)\d{16}(?!\d)"""
@@ -360,10 +360,13 @@ object OtpExtractor {
             val digits = m.groupValues[1]
             val fullRange = m.range
             if (!isExcluded(fullRange)) {
-                val origPrefix = normalizedBody.originalSlice(rawMessage, fullRange.first, fullRange.last + 1)
-                val codeValue = if (origPrefix.contains('-')) {
+                val matchedLower = m.value.lowercase()
+                val keepPrefix = matchedLower.startsWith("g-") || matchedLower.startsWith("fb-")
+                val codeValue = if (keepPrefix) {
+                    val origPrefix = normalizedBody.originalSlice(rawMessage, fullRange.first, fullRange.last + 1)
                     normalizeDigitsOnly(origPrefix)
                 } else {
+                    // For "کد-" and "OTP-" prefixes, return only the numeric portion
                     digits
                 }
                 val bonus = if (m.value.startsWith("g-")) 85 else 75
@@ -461,12 +464,16 @@ object OtpExtractor {
             var score = candidate.baseBonus
             val reasons = mutableListOf<String>()
 
-            if (nearestStrongDist != null) {
-                score += (90 - min(nearestStrongDist, 80)).coerceAtLeast(30)
-                reasons.add("همراه با کلیدواژه قوی OTP")
-            } else if (nearestMediumDist != null) {
-                score += (65 - min(nearestMediumDist, 55)).coerceAtLeast(20)
-                reasons.add("نزدیک کلیدواژه رمز/کد")
+            val strongScore = nearestStrongDist?.let { (90 - min(it, 80)).coerceAtLeast(30) } ?: 0
+            val mediumScore = nearestMediumDist?.let { (65 - min(it, 55)).coerceAtLeast(20) } ?: 0
+            val keywordScore = max(strongScore, mediumScore)
+            if (keywordScore > 0) {
+                score += keywordScore
+                if (strongScore >= mediumScore && strongScore > 0) {
+                    reasons.add("همراه با کلیدواژه قوی OTP")
+                } else {
+                    reasons.add("نزدیک کلیدواژه رمز/کد")
+                }
             }
 
             // Proximity-based penalty (NO false -100 hard-reject when an OTP keyword is closer!)

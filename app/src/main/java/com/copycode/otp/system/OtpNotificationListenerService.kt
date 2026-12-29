@@ -1,6 +1,7 @@
 package com.copycode.otp.system
 
 import android.app.Notification
+import android.content.ComponentName
 import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
@@ -62,13 +63,7 @@ class OtpNotificationListenerService : NotificationListenerService() {
                     is OtpExtractionResult.Success -> {
                         val match = result.match.copy(timestampMillis = now)
                         if (app.deduplicator.isDuplicate(match.code, now)) {
-                            Log.d(TAG, "Duplicate notification OTP suppressed")
-                            app.settingsRepository.recordDiagnostics(
-                                source = "Notification",
-                                parserStatus = "Ignored",
-                                parserReason = "کد تکراری در بازه ۶ ثانیه نادیده گرفته شد",
-                                notificationMillis = now
-                            )
+                            Log.d(TAG, "Duplicate notification OTP suppressed (preserving prior diagnostics status)")
                             return@launch
                         }
 
@@ -84,14 +79,10 @@ class OtpNotificationListenerService : NotificationListenerService() {
                             notificationMillis = now
                         )
 
+                        // On Android 10+, background setPrimaryClip may be silently blocked while returning true.
+                        // Do not show a background Toast or schedule auto-clear from here; always post notification.
                         withContext(Dispatchers.Main) {
-                            val copied = ClipboardHelper.copySensitive(applicationContext, "OTP", codeToCopy)
-                            if (copied && settings.autoClearSeconds > 0) {
-                                ClipboardHelper.scheduleAutoClear(applicationContext, settings.autoClearSeconds)
-                            }
-                            if (copied && settings.showToastOnCopy) {
-                                ClipboardHelper.showToast(applicationContext, "کد ${match.serviceName} کپی شد: $codeToCopy")
-                            }
+                            ClipboardHelper.copySensitive(applicationContext, "OTP", codeToCopy)
                         }
 
                         OtpNotificationHelper.postOtpNotification(
@@ -152,14 +143,14 @@ class OtpNotificationListenerService : NotificationListenerService() {
             line?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
         }
 
-        // MessagingStyle EXTRA_MESSAGES
+        // MessagingStyle EXTRA_MESSAGES: extract only the latest message so older OTPs in the same chat don't re-trigger
         @Suppress("DEPRECATION")
         val rawMessages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             extras.getParcelableArray(Notification.EXTRA_MESSAGES, Bundle::class.java)
         } else {
             extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.mapNotNull { it as? Bundle }?.toTypedArray()
         }
-        rawMessages?.forEach { bundle ->
+        rawMessages?.lastOrNull()?.let { bundle ->
             val sender = bundle.getCharSequence("sender")?.toString()?.trim().orEmpty()
             val text = bundle.getCharSequence("text")?.toString()?.trim().orEmpty()
             if (sender.isNotEmpty() || text.isNotEmpty()) {
@@ -168,6 +159,18 @@ class OtpNotificationListenerService : NotificationListenerService() {
         }
 
         return parts.distinct().joinToString("\n")
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                requestRebind(ComponentName(this, OtpNotificationListenerService::class.java))
+                Log.w(TAG, "Notification listener disconnected; requested rebind")
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to requestRebind on listener disconnect", e)
+            }
+        }
     }
 
     override fun onDestroy() {
