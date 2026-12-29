@@ -1,135 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="1"
-    android:versionName="1.0"
-    android:compileSdkVersion="37"
-    android:compileSdkVersionCodename="17"
-    package="com.aistudio.copyotp.vkpwrm"
-    platformBuildVersionCode="37"
-    platformBuildVersionName="17">
-    <uses-sdk
-        android:minSdkVersion="24"
-        android:targetSdkVersion="37"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Strictly 100% offline: NO INTERNET permission is declared anywhere in this app. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <uses-feature
         android:name="android.hardware.telephony"
-        android:required="false"/>
-    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
-    <uses-permission android:name="android.permission.READ_SMS"/>
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <permission
-        android:name="com.aistudio.copyotp.vkpwrm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-        android:protectionLevel="signature"/>
-    <uses-permission android:name="com.aistudio.copyotp.vkpwrm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
+        android:required="false" />
+
     <application
-        android:theme="@style/Theme.MyApplication"
-        android:label="@string/app_name"
-        android:icon="@mipmap/ic_launcher"
-        android:debuggable="true"
+        android:name=".CopyCodeApp"
         android:allowBackup="false"
-        android:supportsRtl="true"
-        android:extractNativeLibs="false"
-        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
-        android:dataExtractionRules="@xml/data_extraction_rules">
+        android:supportsRtl="true"
+        android:theme="@style/Theme.CopyCode">
+
         <activity
-            android:theme="@style/Theme.MyApplication"
-            android:label="@string/app_name"
-            android:name="com.example.MainActivity"
+            android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
             <intent-filter>
-                <action android:name="android.intent.action.SEND"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="text/plain"/>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
-            <intent-filter android:label="@string/process_text_extract_otp">
-                <action android:name="android.intent.action.PROCESS_TEXT"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="text/plain"/>
+
+            <intent-filter android:label="@string/process_text_label">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
         <activity
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
-            android:name="com.example.system.ClipboardCopyActivity"
-            android:exported="false"
-            android:taskAffinity=""
+            android:name=".system.ClipboardCopyActivity"
             android:excludeFromRecents="true"
-            android:noHistory="true"/>
-        <receiver
-            android:name="com.example.system.SmsOtpReceiver"
-            android:permission="android.permission.BROADCAST_SMS"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter android:priority="2147483647">
-                <action android:name="android.provider.Telephony.SMS_RECEIVED"/>
-            </intent-filter>
-        </receiver>
-        <receiver
-            android:name="com.example.system.OtpActionReceiver"
-            android:exported="false"/>
-        <service
-            android:label="@string/notification_listener_label"
-            android:name="com.example.system.OtpNotificationListenerService"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService"/>
-            </intent-filter>
-        </service>
-        <activity
-            android:name="androidx.compose.ui.tooling.PreviewActivity"
-            android:exported="true"/>
-        <activity
-            android:theme="@android:style/Theme.Material.Light.NoActionBar"
-            android:name="androidx.activity.ComponentActivity"
-            android:exported="true"/>
-        <provider
-            android:name="androidx.startup.InitializationProvider"
             android:exported="false"
-            android:authorities="com.aistudio.copyotp.vkpwrm.androidx-startup">
-            <meta-data
-                android:name="androidx.emoji2.text.EmojiCompatInitializer"
-                android:value="androidx.startup"/>
-            <meta-data
-                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
-                android:value="androidx.startup"/>
-            <meta-data
-                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
-                android:value="androidx.startup"/>
-        </provider>
-        <uses-library
-            android:name="androidx.window.extensions"
-            android:required="false"/>
-        <uses-library
-            android:name="androidx.window.sidecar"
-            android:required="false"/>
-        <service
-            android:name="androidx.room.MultiInstanceInvalidationService"
-            android:exported="false"
-            android:directBootAware="true"/>
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.CopyCode.TranslucentNoAnim" />
+
         <receiver
-            android:name="androidx.profileinstaller.ProfileInstallReceiver"
-            android:permission="android.permission.DUMP"
+            android:name=".system.SmsOtpReceiver"
             android:enabled="true"
             android:exported="true"
-            android:directBootAware="false">
-            <intent-filter>
-                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="androidx.profileinstaller.action.SKIP_FILE"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION"/>
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".system.OtpActionReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".system.OtpNotificationListenerService"
+            android:exported="true"
+            android:label="@string/notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
     </application>
+
 </manifest>

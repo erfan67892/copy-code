@@ -1,44 +1,27 @@
-# کپی کد (Copy Code / Copy OTP)
+# کپی کد (Copy Code) — 100% Offline Android OTP App
 
-اپ اندرویدی «کپی کد»؛ کدهای یک‌بارمصرف (OTP) را از پیامک و اعلان‌ها تشخیص می‌دهد و برای کپی‌کردن آماده می‌کند.
+اپلیکیشن اندروید «کپی کد» با Kotlin و Jetpack Compose (کاملاً راست‌به‌چپ RTL) و **بدون هیچ مجوز اینترنت (`INTERNET`)** ساخته شده است.
 
-## این ریپو چیست؟
+## مشخصات فنی
+- **زبان:** Kotlin (بدون فایل‌های اضافی Java)
+- **شناسه برنامه (`applicationId` / `namespace`):** `com.copycode.otp`
+- **نسخه SDK:** `minSdk = 24` | `compileSdk = 35` | `targetSdk = 35`
+- **معماری:** MVVM تمیز (`domain/otp`, `data/local`, `data/repository`, `data/settings`, `system`, `ui/screens`, `ui/components`, `ui/theme`)
+- **دیتابیس محلی:** Room + KSP (نگهداری حداکثر ۲۰ کد اخیر با پاک‌سازی خودکار)
+- **تنظیمات و عیب‌یابی:** Jetpack DataStore Preferences
+- **امنیت:** بدون دسترسی `INTERNET` در `AndroidManifest.xml`؛ استفاده از `EXTRA_IS_SENSITIVE = true` در اندروید ۱۳+.
 
-کدهای این ریپو از فایل APK نسخهٔ `copy-code-fixed-v3` با ابزار [jadx](https://github.com/skylot/jadx) دی‌کامپایل شده‌اند تا قابل خواندن و بررسی باشند. بنابراین:
+## افزودن فونت Estedad (اختیاری)
+برنامه برای جلوگیری از خطای بیلد، در نبود فایل‌های فونت به‌صورت امن به `FontFamily.Default` برمی‌گردد. برای فعال‌سازی فونت **استعداد**:
+- فایل `estedad_regular.ttf` (و در صورت نیاز سایر وزن‌ها) را داخل `app/src/main/res/font/` قرار دهید.
 
-- سورس اصلی اپ Kotlin و Jetpack Compose بوده، اما اینجا خروجی دی‌کامپایل به‌صورت Java دیده می‌شود.
-- نام بعضی کلاس‌ها و متدها ممکن است با سورس اصلی فرق داشته باشد.
-- این ریپو برای خواندن و فهم منطق اپ است و تضمینی نیست که بدون ویرایش، مستقیم بیلد شود.
-- کتابخانه‌های شخص ثالث (AndroidX، Compose، Kotlin و…) داخل ریپو نیامده‌اند؛ فقط کد خود اپ و منابعش آمده است.
+## نکات مهم اندروید ۱۰+ و شیائومی (MIUI / HyperOS)
+- در اندروید ۱۰ به بعد، خواندن کلیپ‌بورد در پس‌زمینه توسط سیستم‌عامل مسدود است؛ بنابراین زمان‌بندی پاک‌سازی خودکار (`AlarmManager`) نمی‌تواند قبل از پاک‌سازی، محتوای فعلی کلیپ‌بورد را بررسی کند.
+- برای دریافت بدون توقف در گوشی‌های شیائومی/پوکو: Autostart را روشن کنید، Battery Saver را روی `No restrictions` بگذارید و در `Other permissions` مقدار `Service SMS` را روی `Always allow` قرار دهید.
+- اگر APK را دستی (Sideload) در اندروید ۱۳ نصب کرده‌اید، ابتدا در صفحه `App Info` گزینه `Allow restricted settings` را فعال کنید تا بتوانید `Notification Listener` را روشن کنید.
 
-## مشخصات اپ
-
-| مورد | مقدار |
-|---|---|
-| نام اپ | کپی کد |
-| پکیج | `com.aistudio.copyotp.vkpwrm` |
-| نسخه | 1.0 (versionCode 1) |
-| حداقل اندروید | API 24 |
-| تارگت اندروید | API 37 |
-
-## دسترسی‌ها
-
-- `RECEIVE_SMS` و `READ_SMS` — تشخیص کد از پیامک
-- `POST_NOTIFICATIONS` — نمایش اعلان کد
-- دسترسی Notification Listener — تشخیص کد از اعلان سایر اپ‌ها
-
-## ساختار کد
-
+## اجرا در Android Studio
+پروژه را در Android Studio (Ladybug یا جدیدتر) باز کنید، اجازه دهید Gradle Sync انجام شود و سپس دستورات زیر را اجرا کنید:
+```bash
+./gradlew testDebugUnitTest assembleDebug
 ```
-app/src/main/
-├── AndroidManifest.xml
-├── java/com/example/
-│   ├── MainActivity.java
-│   ├── domain/otp/        منطق استخراج و امتیازدهی کد OTP از متن
-│   ├── system/            گیرندهٔ پیامک، سرویس اعلان، کلیپ‌بورد
-│   ├── data/              ذخیره‌سازی تاریخچه و تنظیمات
-│   └── ui/                صفحه‌ها و کامپوننت‌های Compose (دی‌کامپایل‌شده)
-└── res/                   منابع اپ (آیکون، رنگ، فونت و…)
-```
-
-بخش اصلی منطق تشخیص کد در `domain/otp/OtpExtractor.java` است: کلیدواژه‌های فارسی و انگلیسی (رمز یک‌بارمصرف، کد تایید، verification code و…) را با امتیاز وزن‌دهی می‌کند و محتمل‌ترین کد را از متن پیامک یا اعلان بیرون می‌کشد.
