@@ -19,10 +19,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -63,9 +67,12 @@ import com.copycode.otp.ui.theme.CopyCodeTheme
 fun SettingsScreen(
     settings: AppSettings,
     permissionStatus: PermissionStatus,
+    isMonitorRunning: Boolean,
     onThemeSelected: (ThemeMode) -> Unit,
     onRequestPermissions: () -> Unit,
     onAutoListenSmsChanged: (Boolean) -> Unit,
+    onBackgroundMonitorChanged: (Boolean) -> Unit,
+    onAutoCopyOverlayChanged: (Boolean) -> Unit,
     onAutoCopyNotificationChanged: (Boolean) -> Unit,
     onKeepOriginalDigitsChanged: (Boolean) -> Unit,
     onAutoClearSecondsChanged: (Int) -> Unit,
@@ -98,13 +105,23 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Auto-listen SMS & Notifications
+        // 2. Auto-listen SMS, Background Monitor & Notifications
         item {
             SettingsCard(title = "شنود خودکار پیامک و اعلان‌ها") {
                 PermissionRow("دریافت پیامک (RECEIVE_SMS)", permissionStatus.receiveSms)
                 PermissionRow("خواندن پیامک (READ_SMS)", permissionStatus.readSms)
                 PermissionRow("ارسال اعلان (POST_NOTIFICATIONS)", permissionStatus.postNotifications)
                 PermissionRow("شنود اعلان‌ها (Notification Listener)", permissionStatus.notificationListener)
+                PermissionRow(
+                    "معافیت از محدودیت باتری",
+                    permissionStatus.ignoringBatteryOptimizations,
+                    activeText = "معاف",
+                    inactiveText = "محدود"
+                )
+                PermissionRow(
+                    "نمایش روی سایر برنامه‌ها (SYSTEM_ALERT_WINDOW)",
+                    permissionStatus.overlayGranted
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -128,6 +145,42 @@ fun SettingsScreen(
                     }
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { PermissionUtils.requestIgnoreBatteryOptimizations(context) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.borderStrong)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BatteryChargingFull,
+                            contentDescription = null,
+                            tint = if (permissionStatus.ignoringBatteryOptimizations) colors.success else colors.warning,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("معافیت باتری", color = colors.textPrimary, maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { PermissionUtils.openOverlayPermissionSettings(context) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.borderStrong)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Layers,
+                            contentDescription = null,
+                            tint = if (permissionStatus.overlayGranted) colors.success else colors.accentBright,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("مجوز روی برنامه‌ها", color = colors.textPrimary, maxLines = 1)
+                    }
+                }
+
                 HorizontalDivider(color = colors.border)
 
                 SwitchRow(
@@ -135,6 +188,18 @@ fun SettingsScreen(
                     subtitle = "استخراج فوری کد تایید هنگام دریافت SMS جدید",
                     checked = settings.autoListenSms,
                     onCheckedChange = onAutoListenSmsChanged
+                )
+                SwitchRow(
+                    title = "سرویس پایش پایدار در پس‌زمینه",
+                    subtitle = "با اعلان ثابت کم‌اهمیت، گیرنده پویا و ContentObserver مانع توقف شنود پیامک در MIUI/HyperOS می‌شود.",
+                    checked = settings.backgroundMonitorEnabled,
+                    onCheckedChange = onBackgroundMonitorChanged
+                )
+                SwitchRow(
+                    title = "کپی خودکار واقعی در پس‌زمینه (نمایش روی برنامه‌های دیگر)",
+                    subtitle = "اختیاری: اگر مجوز SYSTEM_ALERT_WINDOW فعال باشد، هنگام بسته بودن اپ کد بدون نیاز به لمس اعلان کپی می‌شود.",
+                    checked = settings.autoCopyOverlayEnabled,
+                    onCheckedChange = onAutoCopyOverlayChanged
                 )
                 SwitchRow(
                     title = "کپی خودکار از شنود اعلان‌ها",
@@ -145,7 +210,7 @@ fun SettingsScreen(
             }
         }
 
-        // 3. Xiaomi / Poco (MIUI / HyperOS) & Android 13 Guide
+        // 3. Xiaomi / Poco (MIUI / HyperOS) & Android 13 Guide with one-tap shortcuts
         item {
             SettingsCard(title = "راهنمای شیائومی / پوکو (MIUI / HyperOS) و اندروید ۱۳") {
                 Row(
@@ -165,6 +230,32 @@ fun SettingsScreen(
                 GuideStep("۳", "در Other permissions مقدار Service SMS را روی Always allow قرار دهید (در صورت نیاز Display pop-up windows while running in the background را نیز مجاز کنید).")
                 GuideStep("۴", "اگر APK را دستی (Sideload) در اندروید ۱۳ نصب کرده‌اید، قبل از فعال‌سازی شنود اعلان‌ها وارد App Info شده و Allow restricted settings را بزنید.")
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { PermissionUtils.openMiuiAutostartSettings(context) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.borderStrong)
+                    ) {
+                        Icon(Icons.Rounded.RocketLaunch, contentDescription = null, tint = colors.warning, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Autostart", color = colors.textPrimary, maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { PermissionUtils.openMiuiOtherPermissions(context) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.borderStrong)
+                    ) {
+                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = colors.accentBright, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Other perms", color = colors.textPrimary, maxLines = 1)
+                    }
+                }
+
                 OutlinedButton(
                     onClick = { PermissionUtils.openAppDetailsSettings(context) },
                     modifier = Modifier.fillMaxWidth(),
@@ -182,6 +273,22 @@ fun SettingsScreen(
         item {
             SettingsCard(title = "عیب‌یابی آفلاین") {
                 val diag = settings.diagnostics
+                DiagnosticRow(
+                    "سرویس پایش پس‌زمینه (OtpMonitorService)",
+                    if (isMonitorRunning) "فعال" else "متوقف",
+                    valueColor = if (isMonitorRunning) colors.success else colors.warning
+                )
+                DiagnosticRow(
+                    "محدودیت باتری",
+                    if (permissionStatus.ignoringBatteryOptimizations) "معاف" else "محدود",
+                    valueColor = if (permissionStatus.ignoringBatteryOptimizations) colors.success else colors.warning
+                )
+                DiagnosticRow(
+                    "مجوز نمایش روی سایر برنامه‌ها",
+                    if (permissionStatus.overlayGranted) "فعال" else "غیرفعال",
+                    valueColor = if (permissionStatus.overlayGranted) colors.success else colors.textSecondary
+                )
+                DiagnosticRow("آخرین شناسه پیامک (ContentObserver)", if (diag.lastSmsId > 0L) diag.lastSmsId.toString() else "—")
                 DiagnosticRow("آخرین پیامک دریافتی", formatDiagnosticTimestamp(diag.lastSmsBroadcastMillis))
                 DiagnosticRow("آخرین اعلان بررسی‌شده", formatDiagnosticTimestamp(diag.lastNotificationMillis))
                 DiagnosticRow("آخرین منبع", diag.lastSource)
@@ -373,7 +480,12 @@ private fun SettingsCard(
 }
 
 @Composable
-private fun PermissionRow(label: String, granted: Boolean) {
+private fun PermissionRow(
+    label: String,
+    granted: Boolean,
+    activeText: String = "فعال",
+    inactiveText: String = "غیرفعال"
+) {
     val colors = CopyCodeTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -387,7 +499,7 @@ private fun PermissionRow(label: String, granted: Boolean) {
             modifier = Modifier.weight(1f)
         )
         StatusChip(
-            label = if (granted) "فعال" else "غیرفعال",
+            label = if (granted) activeText else inactiveText,
             dotColor = if (granted) colors.success else colors.error
         )
     }

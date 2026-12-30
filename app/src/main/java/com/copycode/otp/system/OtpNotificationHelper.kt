@@ -1,5 +1,6 @@
 package com.copycode.otp.system
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -17,6 +18,8 @@ object OtpNotificationHelper {
     private const val TAG = "CopyOtp"
     const val CHANNEL_HIGH = "otp_alerts_high"
     const val CHANNEL_SILENT = "otp_alerts_silent"
+    const val CHANNEL_MONITOR = "otp_monitor_persistent"
+    const val MONITOR_NOTIFICATION_ID = 1001
     const val EXTRA_OTP_CODE = "extra_otp_code"
     const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
     const val EXTRA_DISMISS_AFTER_COPY = "extra_dismiss_after_copy"
@@ -46,8 +49,65 @@ object OtpNotificationHelper {
             setShowBadge(false)
         }
 
+        val monitorChannel = NotificationChannel(
+            CHANNEL_MONITOR,
+            context.getString(R.string.notification_channel_monitor),
+            NotificationManager.IMPORTANCE_MIN
+        ).apply {
+            description = context.getString(R.string.notification_channel_monitor_desc)
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        }
+
         manager.createNotificationChannel(highChannel)
         manager.createNotificationChannel(silentChannel)
+        manager.createNotificationChannel(monitorChannel)
+    }
+
+    fun buildMonitorNotification(context: Context): Notification {
+        ensureChannels(context)
+
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val openAppPendingIntent = PendingIntent.getActivity(
+            context,
+            MONITOR_NOTIFICATION_ID * 10 + 1,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val pauseIntent = Intent(context, OtpActionReceiver::class.java).apply {
+            action = OtpActionReceiver.ACTION_PAUSE_MONITOR
+        }
+        val pausePendingIntent = PendingIntent.getBroadcast(
+            context,
+            MONITOR_NOTIFICATION_ID * 10 + 2,
+            pauseIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return NotificationCompat.Builder(context, CHANNEL_MONITOR)
+            .setSmallIcon(R.drawable.ic_notification_otp)
+            .setContentTitle(context.getString(R.string.monitor_notification_title))
+            .setContentText(context.getString(R.string.monitor_notification_text))
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .setSilent(true)
+            .setContentIntent(openAppPendingIntent)
+            .addAction(
+                R.drawable.ic_notification_otp,
+                context.getString(R.string.action_open_app),
+                openAppPendingIntent
+            )
+            .addAction(
+                R.drawable.ic_notification_otp,
+                context.getString(R.string.action_pause_monitor),
+                pausePendingIntent
+            )
+            .build()
     }
 
     fun postOtpNotification(

@@ -15,6 +15,7 @@ enum class ThemeMode(val labelFa: String) {
 data class DiagnosticsState(
     val lastSmsBroadcastMillis: Long = 0L,
     val lastNotificationMillis: Long = 0L,
+    val lastSmsId: Long = 0L,
     val lastSource: String = "—",
     val lastParserStatus: String = "—",
     val lastParserReason: String = "",
@@ -24,6 +25,8 @@ data class DiagnosticsState(
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val autoListenSms: Boolean = true,
+    val backgroundMonitorEnabled: Boolean = true,
+    val autoCopyOverlayEnabled: Boolean = true,
     val autoCopyFromNotificationListener: Boolean = false,
     val keepOriginalDigits: Boolean = false,
     val autoClearSeconds: Int = 60,

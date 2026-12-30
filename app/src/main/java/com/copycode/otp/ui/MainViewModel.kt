@@ -11,6 +11,7 @@ import com.copycode.otp.domain.otp.OtpExtractionResult
 import com.copycode.otp.domain.otp.OtpExtractor
 import com.copycode.otp.domain.otp.OtpMatch
 import com.copycode.otp.system.ClipboardHelper
+import com.copycode.otp.system.OtpMonitorService
 import com.copycode.otp.system.OtpNotificationHelper
 import com.copycode.otp.system.PermissionStatus
 import com.copycode.otp.system.PermissionUtils
@@ -72,6 +73,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _permissionStatus = MutableStateFlow(PermissionUtils.getStatus(application))
     val permissionStatus: StateFlow<PermissionStatus> = _permissionStatus.asStateFlow()
+
+    val isMonitorRunning: StateFlow<Boolean> = OtpMonitorService.isRunning
 
     private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val snackbarMessages: SharedFlow<String> = _snackbarMessages.asSharedFlow()
@@ -306,8 +309,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun syncMonitorService() {
+        viewModelScope.launch {
+            val current = settingsRepo.getSettingsFlow().first()
+            if (current.autoListenSms && current.backgroundMonitorEnabled) {
+                OtpMonitorService.start(app)
+            } else {
+                OtpMonitorService.stop(app)
+            }
+        }
+    }
+
     fun setAutoListenSms(enabled: Boolean) {
-        viewModelScope.launch { settingsRepo.setAutoListenSms(enabled) }
+        viewModelScope.launch {
+            settingsRepo.setAutoListenSms(enabled)
+            val current = settingsRepo.getSettingsFlow().first()
+            if (enabled && current.backgroundMonitorEnabled) {
+                OtpMonitorService.start(app)
+            } else {
+                OtpMonitorService.stop(app)
+            }
+        }
+    }
+
+    fun setBackgroundMonitorEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepo.setBackgroundMonitorEnabled(enabled)
+            val current = settingsRepo.getSettingsFlow().first()
+            if (enabled && current.autoListenSms) {
+                OtpMonitorService.start(app)
+            } else {
+                OtpMonitorService.stop(app)
+            }
+        }
+    }
+
+    fun setAutoCopyOverlayEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.setAutoCopyOverlayEnabled(enabled) }
     }
 
     fun setAutoCopyFromNotificationListener(enabled: Boolean) {

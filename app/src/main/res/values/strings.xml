@@ -6,6 +6,12 @@
     <string name="notification_channel_otp_high_desc">نمایش فوری کد تایید استخراج‌شده با دکمه کپی سریع</string>
     <string name="notification_channel_otp_silent">کد تایید (بی‌صدا)</string>
     <string name="notification_channel_otp_silent_desc">نمایش بی‌صدای کد تایید استخراج‌شده در نوار اعلان‌ها</string>
+    <string name="notification_channel_monitor">سرویس پایش پس‌زمینه</string>
+    <string name="notification_channel_monitor_desc">اعلان ثابت کم‌اهمیت برای فعال ماندن شنود پیامک در پس‌زمینه</string>
+    <string name="monitor_notification_title">کپی کد در پس‌زمینه فعال است</string>
+    <string name="monitor_notification_text">پایش ۱۰۰٪ آفلاین پیامک‌های کد تایید</string>
     <string name="action_copy_code">کپی کد</string>
     <string name="action_copy_and_dismiss">کپی و بستن اعلان</string>
+    <string name="action_pause_monitor">توقف موقت</string>
+    <string name="action_open_app">باز کردن</string>
 </resources>

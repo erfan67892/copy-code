@@ -132,6 +132,7 @@ private fun CopyCodeRoot(viewModel: MainViewModel) {
     val heroState by viewModel.heroState.collectAsStateWithLifecycle()
     val scanResults by viewModel.scanResults.collectAsStateWithLifecycle()
     val permissionStatus by viewModel.permissionStatus.collectAsStateWithLifecycle()
+    val isMonitorRunning by viewModel.isMonitorRunning.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -140,6 +141,7 @@ private fun CopyCodeRoot(viewModel: MainViewModel) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshPermissions()
+                viewModel.syncMonitorService()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -261,6 +263,8 @@ private fun CopyCodeRoot(viewModel: MainViewModel) {
                             heroState = heroState,
                             scanResults = scanResults,
                             permissionStatus = permissionStatus,
+                        isMonitorRunning = isMonitorRunning,
+                            isMonitorRunning = isMonitorRunning,
                             onScanOrRequestPermissions = requestAllPermissionsAndScan,
                             onRequestPermissions = requestAllPermissionsOnly,
                             onNavigateToHistory = { navigateTo(AppRoute.HISTORY) },
@@ -378,6 +382,7 @@ private fun AppNavHost(
     heroState: com.copycode.otp.ui.HeroState,
     scanResults: List<com.copycode.otp.domain.otp.OtpMatch>,
     permissionStatus: com.copycode.otp.system.PermissionStatus,
+    isMonitorRunning: Boolean,
     onScanOrRequestPermissions: () -> Unit,
     onRequestPermissions: () -> Unit,
     onNavigateToHistory: () -> Unit,
@@ -419,9 +424,12 @@ private fun AppNavHost(
             SettingsScreen(
                 settings = settings,
                 permissionStatus = permissionStatus,
+                isMonitorRunning = isMonitorRunning,
                 onThemeSelected = viewModel::setThemeMode,
                 onRequestPermissions = onRequestPermissions,
                 onAutoListenSmsChanged = viewModel::setAutoListenSms,
+                onBackgroundMonitorChanged = viewModel::setBackgroundMonitorEnabled,
+                onAutoCopyOverlayChanged = viewModel::setAutoCopyOverlayEnabled,
                 onAutoCopyNotificationChanged = viewModel::setAutoCopyFromNotificationListener,
                 onKeepOriginalDigitsChanged = viewModel::setKeepOriginalDigits,
                 onAutoClearSecondsChanged = viewModel::setAutoClearSeconds,

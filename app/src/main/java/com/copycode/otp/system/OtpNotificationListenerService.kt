@@ -8,15 +8,11 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.copycode.otp.CopyCodeApp
-import com.copycode.otp.domain.otp.OtpExtractionResult
-import com.copycode.otp.domain.otp.OtpExtractor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class OtpNotificationListenerService : NotificationListenerService() {
 
@@ -41,76 +37,14 @@ class OtpNotificationListenerService : NotificationListenerService() {
 
         serviceScope.launch {
             try {
-                val settings = app.settingsRepository.getSettingsFlow().first()
-                if (!settings.autoCopyFromNotificationListener) {
-                    app.settingsRepository.recordDiagnostics(
-                        source = "Notification",
-                        parserStatus = "Ignored",
-                        parserReason = "کلید کپی خودکار از اعلان‌ها در تنظیمات خاموش است",
-                        notificationMillis = now
-                    )
-                    return@launch
-                }
-
-                when (
-                    val result = OtpExtractor.extract(
-                        rawMessage = combined,
-                        sender = senderHint,
-                        ignoredSenders = settings.ignoredSenders,
-                        ignoredKeywords = settings.ignoredKeywords
-                    )
-                ) {
-                    is OtpExtractionResult.Success -> {
-                        val match = result.match.copy(timestampMillis = now)
-                        if (app.deduplicator.isDuplicate(match.code, now)) {
-                            Log.d(TAG, "Duplicate notification OTP suppressed (preserving prior diagnostics status)")
-                            return@launch
-                        }
-
-                        val codeToCopy = if (settings.keepOriginalDigits) match.originalCode else match.code
-                        if (settings.historyEnabled) {
-                            app.otpRepository.saveMatch(match, source = "Notification")
-                        }
-
-                        app.settingsRepository.recordDiagnostics(
-                            source = "Notification",
-                            parserStatus = "Success",
-                            parserReason = "${match.serviceName} (${match.confidence}%)",
-                            notificationMillis = now
-                        )
-
-                        // On Android 10+, background setPrimaryClip may be silently blocked while returning true.
-                        // Do not show a background Toast or schedule auto-clear from here; always post notification.
-                        withContext(Dispatchers.Main) {
-                            ClipboardHelper.copySensitive(applicationContext, "OTP", codeToCopy)
-                        }
-
-                        OtpNotificationHelper.postOtpNotification(
-                            context = applicationContext,
-                            match = match,
-                            codeToDisplay = codeToCopy,
-                            silent = settings.silentNotification
-                        )
-                    }
-
-                    is OtpExtractionResult.Ignored -> {
-                        app.settingsRepository.recordDiagnostics(
-                            source = "Notification",
-                            parserStatus = "Ignored",
-                            parserReason = result.reason,
-                            notificationMillis = now
-                        )
-                    }
-
-                    is OtpExtractionResult.NotFound -> {
-                        app.settingsRepository.recordDiagnostics(
-                            source = "Notification",
-                            parserStatus = "NotFound",
-                            parserReason = result.reason,
-                            notificationMillis = now
-                        )
-                    }
-                }
+                OtpProcessingCoordinator.processMessage(
+                    context = applicationContext,
+                    sender = senderHint,
+                    body = combined,
+                    source = "Notification",
+                    isNotificationSource = true,
+                    timestampMillis = now
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "NotificationListener failed while processing notification", e)
                 runCatching {
